@@ -26,6 +26,8 @@ const REFRESH_SECONDS = 60;
 const MAX_AGE_MS = 120_000;
 /** After a failed ask, show the last good copy this long before asking again. */
 const RETRY_AFTER_MS = 30_000;
+/** While the API is failing, the last good copy is shown up to this age. */
+const MAX_FAILED_AGE_MS = 6 * 60 * 60 * 1000;
 
 export const STORY_TYPES = [
   "research_result",
@@ -76,7 +78,7 @@ export type NewsResult<T> =
   | { status: "not_found" }
   /** The API answered 410: published once, now archived. */
   | { status: "archived" }
-  /** The API failed and there is no earlier good copy to show. */
+  /** The API failed and there is no good copy recent enough to show. */
   | { status: "unavailable" }
   /** WEBSITE_API_URL is not set. */
   | { status: "off" };
@@ -88,7 +90,8 @@ type Answer<T> = Exclude<
 >;
 
 /* -------------------------------------------------------------------------- */
-/* Contract checks: a reply that does not fit is a failure, never a page.     */
+/* Contract checks: a reply that does not fit is a failure, never a page. In  */
+/* a list, an item that does not fit is left out and the rest still show.     */
 /* Fields the contract may gain later are ignored.                            */
 /* -------------------------------------------------------------------------- */
 
@@ -200,15 +203,32 @@ function parseStory(value: unknown): Story {
   };
 }
 
+/** One list item, or null (logged) when it does not fit the contract. */
+function parseListItem(value: unknown): StorySummary | null {
+  try {
+    check(isNews(value), "product");
+    return parseSummary(value);
+  } catch (error) {
+    if (!(error instanceof ContractError)) throw error;
+    const id = (value as { id?: unknown } | null)?.id;
+    console.error(
+      `news: left out item ${JSON.stringify(id) ?? "without an id"}: ${error.message}`
+    );
+    return null;
+  }
+}
+
 function parseList(value: unknown, page: number): StoryList {
   const raw = record(value, "list");
   check(raw.page === page, "page");
   check(raw.page_size === PAGE_SIZE, "page_size");
   count(raw.total, "total");
   const items = list(raw.items, "items");
-  check(items.every(isNews), "product");
+  const stories = items.map(parseListItem).filter((story) => story !== null);
+  // Nothing usable in a list that has items is a failure, not "no stories".
+  check(items.length === 0 || stories.length > 0, "every item");
   return {
-    stories: items.map(parseSummary),
+    stories,
     page,
     totalPages: count(raw.total_pages, "total_pages"),
   };
@@ -252,7 +272,8 @@ const retryAt = new Map<string, number>();
  * Read through Next's data cache. What is cached is the checked answer, not
  * the HTTP response: `fetch` caching keeps an old 200 when a 404 follows it,
  * which would leave an unpublished story up. A failure throws, and Next then
- * keeps the previous answer: the "last good page".
+ * keeps the previous answer: the "last good page", shown for up to
+ * MAX_FAILED_AGE_MS while the API is failing.
  *
  * Next hands out an expired entry once more while it refreshes, however old
  * it is. On a quiet page that could be hours, so past MAX_AGE_MS the API is
@@ -280,9 +301,11 @@ async function read<T>(
   }
 
   const now = Date.now();
-  if (now - cached.at <= MAX_AGE_MS || now < (retryAt.get(url) ?? 0)) {
-    return cached.answer;
-  }
+  const age = now - cached.at;
+  if (age <= MAX_AGE_MS) return cached.answer;
+  const lastGood: NewsResult<T> =
+    age <= MAX_FAILED_AGE_MS ? cached.answer : { status: "unavailable" };
+  if (now < (retryAt.get(url) ?? 0)) return lastGood;
   try {
     const { answer } = await load();
     retryAt.delete(url);
@@ -290,7 +313,7 @@ async function read<T>(
   } catch (error) {
     failed(error);
     retryAt.set(url, Date.now() + RETRY_AFTER_MS);
-    return cached.answer;
+    return lastGood;
   }
 }
 

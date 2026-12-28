@@ -376,7 +376,9 @@ themselves, and each has its own page that social posts can link to. Decisions:
   so test stories cannot reach sckin.org through a wrong setting.
 - **Freshness and failure.** Answers are cached for 60 seconds and are not shown
   past two minutes old without asking again. On a failure the last good copy
-  stays; otherwise a short message, never "not found". The checked answer is
+  stays for at most 6 hours; after that, or with no copy, a short message, never
+  "not found". A list item that does not fit the contract is logged with its id
+  and left out, so one bad item cannot take the list down. The checked answer is
   cached rather than the HTTP response, because Next's `fetch` cache keeps an
   old 200 when a 404 follows it, which would leave an unpublished story up.
 - **Address `/news/{uuid}`, browser title "News from {publisher}, {date}".**

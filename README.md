@@ -95,8 +95,10 @@ external DAG to write `content/news/*.md`.
   past two minutes old without asking the API again. A story appears or
   disappears within about two minutes, with no deploy.
 - **Failure:** replies are checked against the contract, with a 10-second
-  timeout. On a failure the last good copy stays up; with none, the page shows
-  a short message. A failure is never shown as "not found".
+  timeout. On a failure the last good copy stays up for at most 6 hours; after
+  that, or with no copy, the page shows a short message. A failure is never
+  shown as "not found". One list item that does not fit the contract is logged
+  with its id and left out; the rest of the list still shows.
 - **Addresses and titles:** a story lives at `/news/{uuid}` and its browser
   title is "News from {publisher}, {date}". The headline must not go in either,
   because Google Analytics receives both.
