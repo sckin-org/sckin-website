@@ -223,7 +223,8 @@ function apiBase(): string | null {
   if (!base) return null;
   if (
     process.env.VERCEL_ENV === "production" &&
-    base.toLowerCase().includes(DEV_API_HOST)
+    URL.canParse(base) &&
+    new URL(base).hostname === DEV_API_HOST
   ) {
     console.error("news: off, because production must not use the dev API");
     return null;
