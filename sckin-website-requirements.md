@@ -28,7 +28,7 @@
 | **Pro leads** | Native on-site form → Google Sheet via **Workload Identity Federation API route** *(supersedes Apps Script per master doc v3.1 — switched to a service-account key 2026-07-20, `9aa2577`; switched again to keyless WIF 2026-07-23 — no service-account JSON key ever exists, see Technical setup)* |
 | **Contact** | Native on-site form → Google Sheet (same pattern; email notification needs a new home — see Technical setup) |
 | **Language** | English at launch; `/[locale]/` routing built in, `en` unprefixed |
-| **News taxonomy** | **Not a content decision.** DAG owns classification + normalization; site derives filters dynamically |
+| **News taxonomy** | **Not a content decision.** The content pipeline owns classification and normalization. **Revised 2026-12-28:** the site reads approved stories from the pipeline's website API and shows their labels and tags; no filters for now, see History |
 | **Testimonial consent** | Handled personally, no tech guardrail |
 | **Site search** | Deferred to phase 2 |
 | **FAQ page** | None — folded into Responsible AI / SickleCellPedia / Donate |
@@ -150,7 +150,7 @@ document). Comps exist at 390px and 1440px in Claude Design.
 - [x] ~~Design revision needed: nav must match the locked set~~ **resolved in the imported comps** — verified 2026-07-26: the 1440px comp (`685c4b4`) shows About us ▾ · SickleCellPedia · For Clinicians · Responsible AI · Impact ▾ · News ▾ · reserved language-toggle slot · red Donate; 390px keeps hamburger + Donate. *Dropdown contents aren't modeled in the static comp — implement them from the locked set (About anchors · Impact/Publications · Latest News/Blog)*
 - [x] Token exports: CSS custom properties file + `tokens.json`, full red ramp + neutrals, AA-safe red stop marked for small text on white *(verified 2026-07-26: `src/styles/tokens.css` + `docs/design/tokens.json` in-repo since `685c4b4` — red-50→900 + gray-0→900 ramps, `--red-500` `#8A1626` annotated 9.5:1 on white, AA/AAA-safe for all text sizes; not yet wired into the app — that's Phase 5)*
 - [x] ~~Remaining component designs so the set is complete: Publications entries · News cards/filters · Pro lead form · legal-page template~~ **descoped as Phase 5 blockers 2026-07-26** — resolved per component: **legal-page template** needs no design task (the generic tokenized page template *is* the design; realized when Phase 5 restyles `LegalDocument.tsx`) · **Publications entries** fold into Phase 5 (typographic list item — title · authors · venue · date · link — fully determined by the frozen tokens) · **Pro lead form** derives during Phase 5 from the donate-band comp's form patterns + the token file's form vocabulary (`--border-input*` · error states · chips · segments); optional single Claude Design turn in the existing project if a comp is wanted first · **Responsible AI page** unchanged (deferred per 2026-07-22) — all reviewed on staging per the waived-gate loop
-- [ ] News cards/filters design — the one standalone design task left; **deferred until the DAG taxonomy (`topics`/`geographies` frontmatter) + seed posts exist** (~Sept 2026 classifier launch), so the filter UI is designed against real data rather than a speculative taxonomy
+- [ ] News filters design *(cards shipped 2026-12-28 on the existing card style; filters and search are out of scope for now)* — originally: **deferred until the DAG taxonomy (`topics`/`geographies` frontmatter) + seed posts exist** (~Sept 2026 classifier launch), so the filter UI is designed against real data rather than a speculative taxonomy
 - [x] ~~Pre-implementation stakeholder gate~~ **waived 2026-07-22** — Wunmi + Lewis give feedback on the published staging site instead (post-launch loop; token architecture makes revisions a token swap). **Tokens are frozen as of 2026-07-22** (with the `#8A1626` red revision + `$note` provenance correction)
 
 ---
@@ -277,14 +277,16 @@ Dropped by design: hero image, tool images, three-tool layout.
 - [x] → Paste to Claude Code
 
 ### 10. Sickle Cell News — `/news`
-*Page copy only — posts come from the DAG into `content/news/`. Filters are built and derive facets dynamically.*
+*Page copy and labels only (`content/news.md`). Stories come from the content pipeline's website API; the `content/news/` plan and its filters were retired 2026-12-28, see History.*
 
 - [x] Intro copy — explain the AI classifier *(v3.1 launch phase, `7a82af5`: "In development — expected September 2026" badge, social-distribution language, plain card list — no filters yet, `NewsBrowser` parked until the taxonomy ships)*
 - [x] Blog subpage — `/news/blog` *(SCKIN's own announcements, linked from the News landing + News ▾ nav; card scaffold + empty state; posts authored later in `/admin` into `content/blog/`)*
 - [x] Events subpage — `/events` + `/events/[slug]` *(2026-09-04: events from across the sickle cell community, relayed by SCKIN — third-party webinars, symposia, awareness days, patient-association meetings; Upcoming/Past split at render time with hourly ISR; Register + flyer + .ics links; posts in `content/events/`, copy + every label in `content/events.md`; see History)*
-- [ ] 3–5 seed posts so the page isn't empty at launch *(only `example-post.md` today; the three headlines used in the homepage design — EHA abstract accepted · WhatsApp launch · Warrior Con — are natural seeds)*
-- [ ] Confirm DAG emits the agreed frontmatter contract *(`title`, `date`, `summary`, `source_url`, `topics: []`, `geographies: []`, `image`)*
-- [x] → Paste to Claude Code *(landing + blog shipped; seed posts + taxonomy later)*
+- [x] ~~3–5 seed posts so the page isn't empty at launch~~ **dropped 2026-12-28: stories come from the API** *(only `example-post.md` today; the three headlines used in the homepage design — EHA abstract accepted · WhatsApp launch · Warrior Con — are natural seeds)*
+- [x] ~~Confirm DAG emits the agreed frontmatter contract~~ **replaced 2026-12-28 by `docs/api.yaml` in the pipeline repo** *(`title`, `date`, `summary`, `source_url`, `topics: []`, `geographies: []`, `image`)*
+- [x] → Paste to Claude Code *(landing + blog shipped)*
+- [x] Story list and story pages from the API *(Phase 3C, 2026-12-28)*
+- [ ] Phase 3D: production API, then set `WEBSITE_API_URL` for Production
 
 ### 11. Contact — `/contact`
 *Mostly stubbed. Form backend is wired; copy is not. Out of nav; footer-linked.*
@@ -357,6 +359,42 @@ Impact last on purpose — it depends on numbers you may still be gathering, and
 ---
 
 ## History
+
+### News comes from the content pipeline's API, with a page per story (2026-12-28)
+
+Phase 3C. Stories approved in the review portal now reach the site by
+themselves, and each has its own page that social posts can link to. Decisions:
+
+- **The API replaces the "external DAG writes `content/news/*.md`" plan.**
+  Removed: the `[EXAMPLE]` post, `content/news/`, `NewsBrowser`, `getAllNews`,
+  `getNewsFacets` and their types. The site reads the pipeline's public,
+  read-only website API on the server only (`src/lib/news-api.ts`).
+- **On/off switch: `WEBSITE_API_URL`.** Unset means off: `/news` shows its intro
+  and "In development", and story addresses are 404s. It is set for Preview
+  only, with the development API, until Phase 3D provides production. As a
+  second lock, the production deployment refuses the development API's address,
+  so test stories cannot reach sckin.org through a wrong setting.
+- **Freshness and failure.** Answers are cached for 60 seconds and are not shown
+  past two minutes old without asking again. On a failure the last good copy
+  stays; otherwise a short message, never "not found". The checked answer is
+  cached rather than the HTTP response, because Next's `fetch` cache keeps an
+  old 200 when a 404 follows it, which would leave an unpublished story up.
+- **Address `/news/{uuid}`, browser title "News from {publisher}, {date}".**
+  Google Analytics receives both, and headlines often name a condition. The
+  headline is the H1 and `og:title`.
+- **Order** is the API's: most recently added to the site first, so the
+  publishers' dates on the cards are not always in order.
+- **Labels:** "Opinion", "Promotional", and "AI-generated" or "AI-generated,
+  edited by a reviewer". The publisher's credit line and notice show in full.
+- **Archived stories** keep their address and say so, with `noindex`.
+- **No pictures:** loading one would send visitors' details to the publisher.
+- **"Expected September 2026" removed** from `/news` and the home page badge;
+  both say "In development" with no date.
+- **Latest News** in the nav now means stories from other publishers. This
+  supersedes "SCKIN's own news" in the 2026-09-04 entry; SCKIN's own updates
+  are in the Blog.
+- **Out of scope for now:** filters and search, stories on the home page, the
+  sitemap, French.
 
 ### SCDAA iron overload webinar listed under Events (2026-11-04)
 

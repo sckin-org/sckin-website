@@ -7,9 +7,10 @@
  *   Clinical Trials · Educational Material · Who's Who) ·
  *   News ▾ (Latest News · Blog · Events) · [Donate]
  *
- * News ▾ taxonomy: Latest News = SCKIN's own news · Blog = updates about
- * SCKIN's work · Events = events from across the sickle cell community,
- * mostly organized by others and shared with us.
+ * News ▾ taxonomy: Latest News = sickle cell stories from other publishers,
+ * via the content pipeline · Blog = updates about SCKIN's work · Events =
+ * events from across the sickle cell community, mostly organized by others
+ * and shared with us.
  *
  * Logo links to Home (Home is not a nav item). "For Clinicians" is the nav
  * label for SickleCellPedia Pro — the full product name lives on the page.

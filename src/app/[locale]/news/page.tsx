@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAllNews, getNewsLanding } from "@/lib/content";
+import { getNewsLanding } from "@/lib/content";
+import { localizedHref, type Locale } from "@/lib/i18n";
+import { fill } from "@/lib/news";
+import { getStories } from "@/lib/news-api";
+import NewsCard from "@/components/NewsCard";
 import PageHeader from "@/components/PageHeader";
 
 export function generateMetadata(): Metadata {
@@ -11,21 +15,44 @@ export function generateMetadata(): Metadata {
   };
 }
 
+/** ?page=N as a whole number from 1 up; anything else is page 1. */
+function pageNumber(value: string | string[] | undefined): number {
+  return typeof value === "string" && /^[1-9]\d{0,3}$/.test(value)
+    ? Number(value)
+    : 1;
+}
+
+const linkClass =
+  "text-[15px] font-semibold text-link transition-colors hover:text-link-hover";
+
 /**
- * Sickle Cell News landing — launch phase: intro, the "In development —
- * expected September 2026" badge, and post cards styled to the news-card
- * comp (Homepage.dc.html §4b). No topic/geography filters yet — those ship
- * with the taxonomy (<NewsBrowser /> is built and parked for that phase).
+ * Sickle Cell News — the stories approved in the review portal, read from the
+ * pipeline's API on the server (src/lib/news-api.ts), 20 a page. While News is
+ * off (WEBSITE_API_URL unset) this is the intro and the "In development"
+ * badge. Copy and every label come from content/news.md.
  */
-export default function NewsPage() {
+export default async function NewsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
+  const locale = (await params).locale as Locale;
+  const page = pageNumber((await searchParams).page);
   const { frontmatter } = getNewsLanding();
-  const posts = getAllNews();
+  const { labels } = frontmatter;
+  const result = await getStories(page);
+  const { stories, totalPages } =
+    result.status === "ok" ? result.data : { stories: [], totalPages: 0 };
+  const pageHref = (n: number) =>
+    localizedHref(n === 1 ? "/news" : `/news?page=${n}`, locale);
 
   return (
     <div className="px-6 py-14 md:px-12 md:py-20">
-      <article data-page="news" className="mx-auto max-w-[720px]">
+      <article data-page="news" className="mx-auto max-w-[720px] break-words">
         <PageHeader title={frontmatter.title} subhead={frontmatter.intro} />
-        {frontmatter.status ? (
+        {result.status === "off" ? (
           <p data-role="status" className="mt-4">
             <span className="rounded-pill border border-hairline-strong px-2.5 py-[3px] text-[12px] font-semibold uppercase tracking-[0.04em] text-body">
               {frontmatter.status}
@@ -33,57 +60,57 @@ export default function NewsPage() {
           </p>
         ) : null}
 
-        {posts.length ? (
-          <ul data-role="post-list" className="mt-8 grid gap-4 md:grid-cols-2">
-            {posts.map((post) => (
-              <li
-                key={post.slug}
-                data-role="post"
-                className="rounded-lg bg-subtle p-6 md:p-7"
-              >
-                <p data-role="date" className="text-[13px] text-muted">
-                  {post.frontmatter.date}
-                </p>
-                <h3 className="mt-2.5 text-[19px] font-semibold leading-[1.35] text-heading text-pretty">
-                  {post.frontmatter.title}
-                </h3>
-                <p className="mt-2.5 text-[15px] leading-(--line-height-body) text-body text-pretty">
-                  {post.frontmatter.summary}
-                </p>
-                {post.frontmatter.source_url ? (
-                  <a
-                    href={post.frontmatter.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3.5 inline-block text-[15px] font-semibold text-link transition-colors hover:text-link-hover"
-                  >
-                    Read at source ↗
-                  </a>
-                ) : null}
-                {post.frontmatter.topics?.length ||
-                post.frontmatter.geographies?.length ? (
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {[
-                      ...(post.frontmatter.topics ?? []),
-                      ...(post.frontmatter.geographies ?? []),
-                    ].map((chip) => (
-                      <span
-                        key={chip}
-                        className="rounded-pill bg-chip px-3 py-1 text-[12px] font-semibold text-chip-fg"
-                      >
-                        {chip}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-              </li>
+        {stories.length ? (
+          <ul data-role="story-list" className="mt-8 grid gap-4 md:grid-cols-2">
+            {stories.map((story) => (
+              <NewsCard
+                key={story.id}
+                story={story}
+                copy={frontmatter}
+                locale={locale}
+              />
             ))}
           </ul>
         ) : (
-          <p data-role="empty" className="mt-8 text-[15px] text-muted">
-            {frontmatter.empty}
+          <p data-role="empty" className="mt-8 text-[15px] text-body">
+            {result.status === "off"
+              ? frontmatter.empty_off
+              : result.status !== "ok"
+                ? frontmatter.unavailable
+                : page > 1
+                  ? frontmatter.empty_page
+                  : frontmatter.empty}
           </p>
         )}
+
+        {result.status === "ok" && !stories.length && page > 1 ? (
+          <p className="mt-3">
+            <Link href={pageHref(1)} className={linkClass}>
+              {labels.first_page} →
+            </Link>
+          </p>
+        ) : null}
+
+        {stories.length && totalPages > 1 ? (
+          <nav
+            aria-label={labels.pagination}
+            className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3"
+          >
+            {page > 1 ? (
+              <Link href={pageHref(page - 1)} rel="prev" className={linkClass}>
+                ← {labels.newer}
+              </Link>
+            ) : null}
+            <span className="text-[15px] text-body">
+              {fill(labels.page_of, { page, total: totalPages })}
+            </span>
+            {page < totalPages ? (
+              <Link href={pageHref(page + 1)} rel="next" className={linkClass}>
+                {labels.older} →
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
 
         {frontmatter.blog ? (
           <section
@@ -99,8 +126,8 @@ export default function NewsPage() {
               </p>
             ) : null}
             <Link
-              href={frontmatter.blog.cta.href}
-              className="mt-3 inline-block text-[15px] font-semibold text-link transition-colors hover:text-link-hover"
+              href={localizedHref(frontmatter.blog.cta.href, locale)}
+              className={`mt-3 inline-block ${linkClass}`}
             >
               {frontmatter.blog.cta.label} →
             </Link>
