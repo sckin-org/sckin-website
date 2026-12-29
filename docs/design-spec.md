@@ -22,7 +22,6 @@ A blend of **apple.com** and **redcross.org**:
   - `src/components/SiteHeader.tsx` — logo, nav (with `About ▾` and
     `Responsible AI ▾` dropdowns), Donate CTA. Nav model in `src/lib/nav.ts`.
   - `src/components/SiteFooter.tsx`
-  - `src/components/NewsBrowser.tsx` — topic + geography filter.
 - Page components render structured frontmatter from `content/*.md`. They use
   `data-*` attributes (`data-page`, `data-section`, `data-role`, `data-embed`)
   as stable styling hooks for the design handoff.

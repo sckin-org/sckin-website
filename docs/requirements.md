@@ -25,7 +25,7 @@ accessible. Migrating off Squarespace.
 | `/sicklecellpedia-pro` | SickleCellPedia Pro (lead-capture form)                     |
 | `/responsible-ai`      | Responsible AI — anchor: Human-in-the-Loop Surveys          |
 | `/publications`        | Publications                                                |
-| `/news`                | Sickle Cell News — filterable by topic + geography          |
+| `/news`                | Sickle Cell News — approved stories from the pipeline API    |
 | `/donate`              | Donations (custom Stripe checkout)                          |
 | `/whatsapp`            | Utility route (preserved)                                   |
 | `/feedback`            | Utility route (preserved)                                   |
@@ -44,5 +44,5 @@ Every page is a Markdown file in `content/` with structured fields in YAML
 frontmatter and prose in the body. See [../README.md](../README.md) for the
 editing workflow and `src/lib/content.ts` for the typed shapes.
 
-News posts (`content/news/*.md`) frontmatter: `title`, `date`, `summary`,
-`source_url`, `topics: []`, `geographies: []`, `image`.
+News stories are not content files: they come from the content pipeline's
+website API (see "Sickle Cell News" in the README).

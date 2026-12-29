@@ -51,7 +51,7 @@ news:
   # {PENDING} "Sickle Cell News" name confirm (requirements checklist).
   name: Sickle Cell News
   intro: AI-curated research and community updates from around the world
-  badge: In development — expected September 2026
+  badge: In development
   items:
     - date: June 2026
       headline: "SCKIN abstract accepted at EHA 2026: benchmarking SickleCellPedia against general-purpose LLMs on clinical questions"

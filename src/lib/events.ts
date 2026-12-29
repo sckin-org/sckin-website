@@ -9,7 +9,7 @@ import type { Locale } from "./i18n";
 
 /** BCP 47 tag per site locale for Intl formatting. A Record over Locale, so
  * adding a locale to LOCALES fails the typecheck until an entry lands here. */
-const INTL_LOCALE: Record<Locale, string> = { en: "en-US" };
+export const INTL_LOCALE: Record<Locale, string> = { en: "en-US" };
 
 const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
 

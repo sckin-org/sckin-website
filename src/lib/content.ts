@@ -4,6 +4,7 @@ import matter from "gray-matter";
 import { marked } from "marked";
 import { articleAnchors, type Article, type ArticleRecord } from "@/lib/articles";
 import { coverUrl, facetSlug, sortBooks, type Book } from "@/lib/books";
+import type { StoryType } from "@/lib/news-api";
 
 /**
  * Content loader for SCKIN.
@@ -415,24 +416,46 @@ export interface PublicationsFrontmatter extends FrontmatterBase {
   }>;
 }
 
-export interface NewsFrontmatter extends FrontmatterBase {
-  date: string;
-  summary: string;
-  source_url?: string;
-  topics: string[];
-  geographies: string[];
-  image?: string;
-}
-
-/** /news landing copy (content/news.md — sits beside the content/news/ posts). */
+/** /news copy + every UI label the News pages render (content/news.md). The
+ * stories themselves come from the pipeline's API: src/lib/news-api.ts. */
 export interface NewsLandingFrontmatter extends FrontmatterBase {
-  /** "In development — expected September 2026" badge. */
-  status?: string;
-  intro?: string;
+  intro: string;
+  /** "In development" badge and note, shown while News is off. */
+  status: string;
+  empty_off: string;
+  /** News is on, but there are no stories at all / on this ?page=. */
+  empty: string;
+  empty_page: string;
+  /** The API failed and there is no earlier copy to show. */
+  unavailable: string;
   /** Teaser linking the Blog subpage. */
   blog?: { heading: string; body?: string; cta: Cta };
-  /** Empty-state line when no posts exist yet. */
-  empty?: string;
+  /** Browser title of a story: `{publisher}` slot, the date is appended. */
+  story_title: string;
+  story_title_no_publisher: string;
+  archived: { title: string; body: string };
+  story_unavailable: { title: string; body: string };
+  labels: {
+    opinion: string;
+    promotional: string;
+    ai: string;
+    ai_edited: string;
+    /** `{publisher}` slot. */
+    read_original: string;
+    read_original_no_publisher: string;
+    topics: string;
+    credit: string;
+    also_covered: string;
+    back: string;
+    first_page: string;
+    pagination: string;
+    newer: string;
+    older: string;
+    /** `{page}` and `{total}` slots. */
+    page_of: string;
+  };
+  /** Display name per story type in the API contract. */
+  story_types: Record<StoryType, string>;
 }
 
 /** /news/blog landing copy (content/blog.md). */
@@ -470,7 +493,7 @@ export type EventFormat = "online" | "in-person" | "hybrid";
  * awareness days and patient-association meetings relayed by SCKIN (News ▾ →
  * Events, added 2026-09-04). Attributed to the organizer and `sourceNote`,
  * never to a SCKIN author: no author/tag fields by design. Slug = filename,
- * as for news/blog. Fields are camelCase like the legal collection — they are
+ * as for the blog. Fields are camelCase like the legal collection — they are
  * the contract for a future CMS collection, keep them stable.
  */
 export interface EventFrontmatter extends FrontmatterBase {
@@ -807,12 +830,12 @@ export const getPrivacy = () => getDoc<LegalFrontmatter>("legal/privacy");
 export const getTerms = () => getDoc<LegalFrontmatter>("legal/terms");
 
 /* -------------------------------------------------------------------------- */
-/* Post collections (News, Blog, Events)                                      */
+/* Post collections (Blog, Events, Friends)                                   */
 /* -------------------------------------------------------------------------- */
 
 /**
  * All posts in a content subdirectory, newest first by the date `dateOf`
- * picks from the frontmatter (`date` for news/blog, `eventStart` for events).
+ * picks from the frontmatter (`date` for the blog, `eventStart` for events).
  * Ignores non-Markdown files (e.g. .gitkeep); an absent directory is an empty
  * collection, not an error. `locale` is accepted for forward-compatibility
  * exactly as in resolveContentPath: per-locale post files land there first.
@@ -841,11 +864,6 @@ function getCollection<T extends FrontmatterBase>(
     .sort((a, b) =>
       (dateOf(b.frontmatter) ?? "").localeCompare(dateOf(a.frontmatter) ?? "")
     );
-}
-
-/** All news posts, newest first. */
-export function getAllNews(): Doc<NewsFrontmatter>[] {
-  return getCollection<NewsFrontmatter>("news", (fm) => fm.date);
 }
 
 /** All SCKIN blog posts, newest first. */
@@ -888,20 +906,6 @@ export function getFriend(
   locale?: string
 ): Doc<FriendFrontmatter> | null {
   return getAllFriends(locale).find((friend) => friend.slug === slug) ?? null;
-}
-
-/** Sorted, de-duplicated facet values across all news posts. */
-export function getNewsFacets(): { topics: string[]; geographies: string[] } {
-  const topics = new Set<string>();
-  const geographies = new Set<string>();
-  for (const post of getAllNews()) {
-    post.frontmatter.topics?.forEach((t) => topics.add(t));
-    post.frontmatter.geographies?.forEach((g) => geographies.add(g));
-  }
-  return {
-    topics: [...topics].sort(),
-    geographies: [...geographies].sort(),
-  };
 }
 
 /* -------------------------------------------------------------------------- */
